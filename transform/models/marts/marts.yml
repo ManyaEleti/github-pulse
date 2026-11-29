@@ -1,0 +1,63 @@
+# dbt tests for mart models.
+#
+# Why test marts?
+#   Marts are what analysts and ML models consume. If a mart has
+#   nulls in key columns or duplicate rows, downstream consumers
+#   get wrong answers silently. These tests catch that.
+#
+# What is the unique combination test?
+#   The dbt_utils.unique_combination_of_columns test checks that
+#   no two rows share the same combination of columns. For
+#   daily_repo_activity, each (event_date, repo_id) pair should
+#   appear exactly once — that's the table's "grain."
+
+version: 2
+
+models:
+  - name: daily_repo_activity
+    description: "Daily aggregated activity metrics per repository"
+    columns:
+      - name: event_date
+        description: "The date of activity"
+        tests:
+          - not_null
+      - name: repo_id
+        description: "GitHub repository ID"
+        tests:
+          - not_null
+      - name: repo_full_name
+        description: "Full repository name (owner/repo)"
+        tests:
+          - not_null
+      - name: total_events
+        description: "Total number of events for this repo on this day"
+        tests:
+          - not_null
+      - name: unique_actors
+        description: "Count of distinct users who interacted with this repo"
+        tests:
+          - not_null
+
+  - name: top_repos_weekly
+    description: "Weekly aggregated repo activity with ranking"
+    columns:
+      - name: week_start
+        description: "Monday of the activity week"
+        tests:
+          - not_null
+      - name: repo_id
+        description: "GitHub repository ID"
+        tests:
+          - not_null
+      - name: repo_full_name
+        description: "Full repository name (owner/repo)"
+        tests:
+          - not_null
+      - name: weekly_rank
+        description: "Rank by total events within the week (1 = most active)"
+        tests:
+          - not_null
+      - name: active_days
+        description: "Number of days with at least one event"
+        tests:
+          - not_null

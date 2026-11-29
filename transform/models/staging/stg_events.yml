@@ -1,0 +1,72 @@
+# dbt tests for the staging events model.
+#
+# What are dbt tests?
+#   Automated checks that run after your model builds. If any test
+#   fails, dbt tells you immediately — so you catch data quality
+#   issues before they reach your analytics or ML models.
+#
+# Types of tests:
+#   - not_null: This column should never be empty
+#   - unique: No duplicate values allowed
+#   - accepted_values: Only these specific values are valid
+#   - relationships: This ID must exist in another table (referential integrity)
+#
+# Why test staging models?
+#   If bad data gets past staging, every downstream model inherits it.
+#   Testing here is like quality control at the factory entrance —
+#   catch problems early, before they spread.
+
+version: 2
+
+models:
+  - name: stg_events
+    description: "Cleaned GitHub events — timestamps cast, repo names split, columns renamed"
+    columns:
+      - name: event_id
+        description: "Unique GitHub event ID"
+        tests:
+          - not_null
+      - name: event_type
+        description: "Type of GitHub event"
+        tests:
+          - not_null
+          - accepted_values:
+              values:
+                - PushEvent
+                - PullRequestEvent
+                - IssuesEvent
+                - WatchEvent
+                - ForkEvent
+                - CreateEvent
+                - DeleteEvent
+                - IssueCommentEvent
+                - PullRequestReviewEvent
+                - PullRequestReviewCommentEvent
+                - ReleaseEvent
+                - CommitCommentEvent
+                - PublicEvent
+                - MemberEvent
+                - GollumEvent
+                - SponsorshipEvent
+              config:
+                severity: warn  # warn, don't fail — new event types may appear
+      - name: event_timestamp
+        description: "When the event occurred (UTC timestamp)"
+        tests:
+          - not_null
+      - name: actor_login
+        description: "GitHub username who triggered the event"
+        tests:
+          - not_null
+      - name: repo_full_name
+        description: "Full repository name (owner/repo)"
+        tests:
+          - not_null
+      - name: repo_owner
+        description: "Repository owner (extracted from repo_full_name)"
+        tests:
+          - not_null
+      - name: event_date
+        description: "Date partition (from Hive partitioning)"
+        tests:
+          - not_null

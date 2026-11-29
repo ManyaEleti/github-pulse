@@ -12,6 +12,8 @@ dependencies = [
     "pyarrow>=14.0",
     "dagster>=1.7",
     "dagster-webserver>=1.7",
+    "dbt-duckdb>=1.7",
+    "duckdb>=0.10",
 ]
 
 [project.optional-dependencies]

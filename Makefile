@@ -1,4 +1,4 @@
-.PHONY: install test lint clean ingest-sample dagster-dev
+.PHONY: install test lint clean ingest-sample dagster-dev dbt-build dbt-test
 
 ## Install the package and dev dependencies
 install:
@@ -20,6 +20,14 @@ ingest-sample:
 dagster-dev:
 	dagster dev -m github_pulse.dagster.definitions
 
+## Run dbt models (build warehouse tables)
+dbt-build:
+	cd transform && dbt run --profiles-dir .
+
+## Run dbt tests (check data quality)
+dbt-test:
+	cd transform && dbt test --profiles-dir .
+
 ## Remove generated data (keeps raw downloads)
 clean:
-	rm -rf data/parquet data/tmp
+	rm -rf data/parquet data/tmp data/github_pulse.duckdb

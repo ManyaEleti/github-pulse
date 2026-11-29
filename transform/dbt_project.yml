@@ -1,0 +1,41 @@
+# dbt project configuration for GitHub Pulse
+#
+# What is this file?
+#   The main config for your dbt project. It tells dbt:
+#     - What your project is called
+#     - Where to find your SQL models
+#     - How to materialize models (table vs view)
+#     - Which profile to use for database connection
+#
+# What is "materialization"?
+#   - view:  Creates a SQL VIEW (a saved query). Fast to create, re-runs
+#            the query every time you read it. Good for staging models.
+#   - table: Creates a real TABLE (data is stored). Slower to create but
+#            fast to read. Good for marts that get queried often.
+#
+# Why these settings?
+#   staging models → views (they're just cleaning/renaming, cheap to re-run)
+#   mart models → tables (they aggregate data, expensive to re-compute)
+
+name: 'github_pulse'
+version: '0.1.0'
+
+profile: 'github_pulse'
+
+model-paths: ["models"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+seed-paths: ["seeds"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+models:
+  github_pulse:
+    staging:
+      +materialized: view
+      +schema: staging
+    marts:
+      +materialized: table
+      +schema: marts

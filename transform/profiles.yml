@@ -1,0 +1,25 @@
+# dbt profile — tells dbt which database to connect to.
+#
+# What is a profile?
+#   It's the database connection settings. In production, this would
+#   point to BigQuery, Snowflake, or Redshift. We use DuckDB because:
+#     1. It's free and runs locally (no cloud account needed)
+#     2. It reads Parquet files directly (perfect for our data)
+#     3. It supports the same SQL as the big warehouses
+#     4. It's fast enough for millions of rows on a laptop
+#
+# Where does the data come from?
+#   DuckDB reads our Parquet files from data/parquet/ using an
+#   "external source" (defined in models/staging/sources.yml).
+#   No need to load data into DuckDB first — it queries Parquet directly.
+#
+# The database file (github_pulse.duckdb) stores the tables and views
+# that dbt creates. It's like a SQLite file but for analytics.
+
+github_pulse:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('DBT_DUCKDB_PATH', '../data/github_pulse.duckdb') }}"
+      threads: 4

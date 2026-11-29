@@ -1,0 +1,60 @@
+# dbt sources — tells dbt where the raw data lives.
+#
+# What is a source?
+#   A source is data that exists OUTSIDE of dbt — in our case, the
+#   Parquet files that the ingestion pipeline writes. By defining
+#   them here, dbt knows:
+#     1. Where to find the raw data
+#     2. How to reference it in SQL models (using {{ source() }})
+#     3. How to check if the data is fresh (freshness tests)
+#
+# What is the external_location?
+#   DuckDB can read Parquet files directly with read_parquet().
+#   We use a glob pattern (data/parquet/**/*.parquet) to read ALL
+#   partition folders at once. DuckDB automatically extracts the
+#   partition columns (dt, hr) from the folder names.
+#
+# What is freshness?
+#   dbt can check: "Is the newest row less than 24 hours old?"
+#   If not, it warns you that your pipeline might be broken.
+#   This is how production teams catch silent pipeline failures.
+
+version: 2
+
+sources:
+  - name: raw
+    description: "Raw GH Archive events ingested by the pipeline"
+    meta:
+      external_location: "read_parquet('../data/parquet/**/*.parquet', hive_partitioning=true)"
+    tables:
+      - name: events
+        description: "All GitHub events from GH Archive, partitioned by date and hour"
+        meta:
+          external_location: "read_parquet('../data/parquet/**/*.parquet', hive_partitioning=true)"
+        columns:
+          - name: id
+            description: "Unique event ID from GitHub"
+          - name: type
+            description: "Event type (PushEvent, WatchEvent, etc.)"
+          - name: created_at
+            description: "When the event happened (ISO 8601 string)"
+          - name: actor_id
+            description: "GitHub user ID of who triggered the event"
+          - name: actor_login
+            description: "GitHub username of who triggered the event"
+          - name: repo_id
+            description: "GitHub repository ID"
+          - name: repo_name
+            description: "Repository full name (owner/repo)"
+          - name: org_id
+            description: "GitHub organization ID (null for personal repos)"
+          - name: org_login
+            description: "GitHub organization name (null for personal repos)"
+          - name: action
+            description: "Event action (opened, closed, started, etc.)"
+          - name: payload_size
+            description: "Number of commits (PushEvent only)"
+          - name: dt
+            description: "Partition date (YYYY-MM-DD) from Hive partitioning"
+          - name: hr
+            description: "Partition hour (00-23) from Hive partitioning"
