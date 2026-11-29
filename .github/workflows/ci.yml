@@ -1,3 +1,25 @@
+# ============================================================
+# CI/CD Pipeline for GitHub Pulse
+#
+# What is CI/CD?
+#   CI = Continuous Integration: automatically test every code change
+#   CD = Continuous Delivery: automatically build deployable artifacts
+#
+#   Every time you push code to GitHub, this workflow runs:
+#   1. Lint your code (catch style issues)
+#   2. Run all tests (catch bugs)
+#   3. Build the Docker image (catch deployment issues)
+#
+# Why?
+#   - Catches bugs BEFORE they reach production
+#   - Every team member gets the same checks
+#   - Interviewers check if you have CI — it's expected for senior roles
+#
+# When does it run?
+#   - On every push to the main branch
+#   - On every pull request targeting main
+# ============================================================
+
 name: CI
 
 on:
@@ -7,6 +29,7 @@ on:
     branches: [main]
 
 jobs:
+  # ---- Job 1: Lint + Test (runs on 3 Python versions) ----
   test:
     runs-on: ubuntu-latest
     strategy:
@@ -28,4 +51,15 @@ jobs:
         run: ruff check src/ tests/
 
       - name: Test
-        run: python -m pytest
+        run: python -m pytest --tb=short
+
+  # ---- Job 2: Docker build (proves the image builds cleanly) ----
+  docker:
+    runs-on: ubuntu-latest
+    needs: test   # Only build Docker if tests pass first
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t github-pulse:ci .

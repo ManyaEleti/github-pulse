@@ -1,0 +1,36 @@
+# ============================================================
+# Docker Compose for GitHub Pulse
+#
+# What is Docker Compose?
+#   A tool that lets you run your whole application with ONE command.
+#   Instead of typing long "docker run" commands with many flags,
+#   you define everything in this YAML file and just run:
+#     docker compose up
+#
+# Why use it?
+#   1. One command to start everything (no memorizing flags)
+#   2. Easy to add more services later (database, dashboard, etc.)
+#   3. Consistent environment for everyone on the team
+#   4. Interviewers love seeing docker-compose.yml — it shows you
+#      think about deployment, not just code
+#
+# How to use:
+#   docker compose run pipeline python -m github_pulse.cli --date 2024-01-15 --hours 0
+#   docker compose run pipeline make test
+#   docker compose run pipeline make lint
+# ============================================================
+
+services:
+  pipeline:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime    # Use the lean runtime stage, not the builder
+
+    # Mount local data directory so results persist after container stops
+    volumes:
+      - ./data:/app/data
+
+    # Environment variables (add GitHub token here if needed later)
+    environment:
+      - PYTHONUNBUFFERED=1   # See Python output immediately (no buffering)

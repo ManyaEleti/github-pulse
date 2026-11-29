@@ -1,0 +1,10 @@
+# Don't copy these into the Docker image (keeps it small and fast)
+.git
+.github
+.venv
+__pycache__
+*.pyc
+data/
+*.egg-info
+.ruff_cache
+.pytest_cache
