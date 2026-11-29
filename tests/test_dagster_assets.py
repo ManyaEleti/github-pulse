@@ -3,9 +3,9 @@ Tests for Dagster assets.
 
 What these tests prove:
   1. The Dagster definitions load without errors (no import issues)
-  2. All 3 assets are registered (raw, parsed, parquet)
+  2. All 4 assets are registered (raw, parsed, parquet, quality_report)
   3. The hourly schedule is registered and has correct cron
-  4. The asset dependency chain is correct (raw → parsed → parquet)
+  4. The asset dependency chain is correct (raw → parsed → parquet + quality)
   5. The _get_target_hour helper returns a valid date and hour
 
 Why test Dagster separately?
@@ -32,7 +32,7 @@ class TestDagsterDefinitions:
         assert defs is not None
 
     def test_all_assets_registered(self):
-        """All 3 assets should be in the definitions."""
+        """All 4 assets should be in the definitions."""
         repo = defs.get_repository_def()
         asset_keys = [
             key.to_user_string()
@@ -41,6 +41,7 @@ class TestDagsterDefinitions:
         assert "raw_gh_archive_hour" in asset_keys
         assert "parsed_events" in asset_keys
         assert "parquet_hour" in asset_keys
+        assert "quality_report" in asset_keys
 
     def test_schedule_registered(self):
         """Hourly ingestion schedule should exist."""

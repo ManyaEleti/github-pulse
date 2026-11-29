@@ -47,6 +47,7 @@ import dagster as dg
 
 from github_pulse.download import download_hour
 from github_pulse.parse import parse_file
+from github_pulse.quality import run_quality_checks
 from github_pulse.write_parquet import write_hour
 
 logger = logging.getLogger(__name__)
@@ -228,5 +229,58 @@ def parquet_hour(
             "event_count": dg.MetadataValue.int(len(records)),
             "file_size_mb": dg.MetadataValue.float(round(file_size_mb, 2)),
             "compression": dg.MetadataValue.text("snappy"),
+        },
+    )
+
+
+@dg.asset(
+    description="Data quality report for the ingested hour",
+    metadata={"layer": "quality"},
+    kinds={"python"},
+)
+def quality_report(
+    context: dg.AssetExecutionContext,
+    parsed_events: dict,
+) -> dg.Output:
+    """
+    Run data quality checks on parsed events and produce a report.
+
+    What happens:
+      1. Receives parsed records from parsed_events
+      2. Runs all quality checks (nulls, types, volume, timestamps, etc.)
+      3. Logs warnings for any WARN or FAIL checks
+      4. Returns the quality report as metadata in Dagster UI
+
+    Why is this a separate asset?
+      Quality checks run AFTER parsing but independently of Parquet writing.
+      This means:
+      - Quality issues don't block data writing (data still lands)
+      - You can see quality trends in the Dagster UI over time
+      - Failed quality checks can trigger alerts without stopping the pipeline
+
+    In production, a FAIL here would trigger a PagerDuty/Slack alert.
+    """
+    records = parsed_events["records"]
+    dt = date.fromisoformat(parsed_events["date"])
+    hour = parsed_events["hour"]
+
+    report = run_quality_checks(records, dt, hour)
+
+    context.log.info(report.summary())
+    for check in report.checks:
+        if check.status.value == "FAIL":
+            context.log.error(f"FAIL: {check.name} — {check.message}")
+        elif check.status.value == "WARN":
+            context.log.warning(f"WARN: {check.name} — {check.message}")
+
+    return dg.Output(
+        value=report.to_dict(),
+        metadata={
+            "overall_status": dg.MetadataValue.text(report.overall_status.value),
+            "passed": dg.MetadataValue.int(report.passed),
+            "warned": dg.MetadataValue.int(report.warned),
+            "failed": dg.MetadataValue.int(report.failed),
+            "summary": dg.MetadataValue.text(report.summary()),
+            "checks": dg.MetadataValue.json(report.to_dict()["checks"]),
         },
     )
