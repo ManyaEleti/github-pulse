@@ -1,8 +1,8 @@
 # GitHub Pulse
 
-A production-style data platform that ingests GitHub's public event stream, transforms it through a warehouse, validates data quality, and runs in Docker — built to demonstrate real-world data engineering patterns.
+A production-style data + ML platform that ingests GitHub's public event stream, transforms it through a warehouse, validates data quality, trains a breakout prediction model, and serves predictions via a REST API — built to demonstrate real-world data and ML engineering patterns.
 
-**Status: Steps 1–5 complete (ingestion → orchestration → warehouse → quality → Docker/CI).**
+**Status: Steps 1–6 complete (ingestion → orchestration → warehouse → quality → Docker/CI → ML).**
 
 ## What it does
 
@@ -15,6 +15,9 @@ A production-style data platform that ingests GitHub's public event stream, tran
 5. **Transforms** data in DuckDB via dbt (staging → mart models)
 6. **Validates** data quality with automated checks (volume, schema, freshness)
 7. **Containerizes** everything with Docker for reproducible deployment
+8. **Engineers features** (22 columns: rolling windows, acceleration ratios)
+9. **Trains** XGBoost breakout prediction model with MLflow experiment tracking
+10. **Serves** predictions via FastAPI REST API (`POST /predict`)
 
 Each step is **idempotent** — re-running the same hour is safe.
 
@@ -26,7 +29,7 @@ git clone https://github.com/ManyaEleti/github-pulse.git
 cd github-pulse
 pip install -e ".[dev]"
 
-# Run all tests (42 Python + 18 dbt tests)
+# Run all tests (78 Python + 18 dbt tests)
 make test
 
 # Ingest 3 hours of data (~5-10 min)
@@ -59,6 +62,15 @@ GH Archive (hourly JSON dumps)
     │                              └── top_repos_weekly
     ▼
 [Dagster] → orchestration, scheduling, monitoring
+    │
+    ▼
+[Feature Engineering] → 22 ML features (rolling windows, acceleration)
+    │
+    ▼
+[XGBoost Training] → breakout prediction model (MLflow tracked)
+    │
+    ▼
+[FastAPI] → POST /predict → breakout probability
 ```
 
 ## Data quality
@@ -87,9 +99,12 @@ github-pulse/
 │   ├── write_parquet.py       # Records → partitioned Parquet
 │   ├── ingest.py              # Orchestrates download → parse → write
 │   ├── quality.py             # Data quality checks (6 checks, 3 severity levels)
+│   ├── features.py            # ML feature engineering (22 features, rolling windows)
+│   ├── train.py               # XGBoost training pipeline with MLflow tracking
+│   ├── api.py                 # FastAPI prediction API (3 endpoints)
 │   ├── cli.py                 # Command-line interface
 │   └── dagster/
-│       ├── assets.py          # 4 Dagster assets (raw → parsed → parquet + quality)
+│       ├── assets.py          # 5 Dagster assets (raw → parsed → parquet + quality + ML)
 │       ├── schedules.py       # Hourly ingestion schedule
 │       └── definitions.py     # Dagster definitions entry point
 ├── transform/
@@ -109,7 +124,10 @@ github-pulse/
 │   ├── test_write_parquet.py      # 5 tests
 │   ├── test_download.py           # 2 tests
 │   ├── test_quality.py            # 23 tests
-│   └── test_dagster_assets.py     # 7 tests
+│   ├── test_dagster_assets.py     # 7 tests
+│   ├── test_features.py           # 12 tests
+│   ├── test_train.py              # 12 tests
+│   └── test_api.py                # 12 tests
 ├── Dockerfile                 # Multi-stage build (builder + runtime)
 ├── docker-compose.yml         # One-command local run
 ├── .dockerignore              # Keep image small
@@ -139,8 +157,8 @@ See [docs/design.md](docs/design.md) for details. Key choices:
 - [x] Step 3: DuckDB + dbt warehouse
 - [x] Step 4: Data quality checks
 - [x] Step 5: Docker + CI/CD
-- [ ] Step 6: ML layer (repo activity prediction)
+- [x] Step 6: ML layer (feature engineering → XGBoost → FastAPI → Dagster integration)
 
 ## Tech stack
 
-Python 3.10+ · PyArrow · DuckDB · dbt · Dagster · Docker · Pytest · Ruff · GitHub Actions
+Python 3.10+ · PyArrow · DuckDB · dbt · Dagster · XGBoost · MLflow · FastAPI · scikit-learn · Docker · Pytest · Ruff · GitHub Actions

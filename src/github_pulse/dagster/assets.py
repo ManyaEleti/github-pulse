@@ -42,6 +42,7 @@ What is MetadataValue?
 
 import logging
 from datetime import date, datetime, timezone
+from pathlib import Path
 
 import dagster as dg
 
@@ -282,5 +283,82 @@ def quality_report(
             "failed": dg.MetadataValue.int(report.failed),
             "summary": dg.MetadataValue.text(report.summary()),
             "checks": dg.MetadataValue.json(report.to_dict()["checks"]),
+        },
+    )
+
+
+# ---------------------------------------------------------------------------
+# ML assets
+# ---------------------------------------------------------------------------
+
+@dg.asset(
+    description="Trained XGBoost breakout prediction model with evaluation metrics",
+    metadata={"layer": "ml", "format": "xgboost_json"},
+    kinds={"python", "ml"},
+)
+def trained_breakout_model(
+    context: dg.AssetExecutionContext,
+) -> dg.Output:
+    """
+    Train the breakout prediction model on the latest data.
+
+    What happens:
+      1. Loads daily_repo_activity from DuckDB (built by dbt in Step 3)
+      2. Builds features: 22 columns describing each repo's recent activity
+      3. Splits data by TIME (not random — prevents data leakage)
+      4. Trains XGBoost with class imbalance handling
+      5. Evaluates on the held-out test set
+      6. Logs everything to MLflow for experiment tracking
+      7. Saves the model to disk for the prediction API
+
+    Why is this a Dagster asset?
+      - Dagster tracks WHEN the model was last trained
+      - You can retrain on demand by clicking "Materialize" in the UI
+      - Training history shows up in the Dagster timeline
+      - In production, you'd schedule this weekly or on new data arrival
+
+    What is MLflow?
+      A tool that records every training run: parameters, metrics, and
+      the model itself. So when someone asks "which model version is in
+      production?", you have a clear answer.
+    """
+    from github_pulse.config import PROJECT_ROOT
+    from github_pulse.train import run_training_pipeline
+
+    db_path = PROJECT_ROOT / "data" / "github_pulse.duckdb"
+
+    if not Path(db_path).exists():
+        context.log.warning("DuckDB not found at %s — run dbt first", db_path)
+        return dg.Output(
+            value={"error": "No database — run dbt to build mart tables first"},
+            metadata={"status": dg.MetadataValue.text("skipped — no database")},
+        )
+
+    context.log.info("Starting model training pipeline...")
+    result = run_training_pipeline(db_path=db_path, use_mlflow=True)
+
+    if "error" in result:
+        context.log.warning("Training failed: %s", result["error"])
+        return dg.Output(
+            value=result,
+            metadata={"status": dg.MetadataValue.text(result["error"])},
+        )
+
+    metrics = result["metrics"]
+    context.log.info(
+        "Model trained — F1: %.3f, AUC: %.3f, Precision: %.3f, Recall: %.3f",
+        metrics["f1"], metrics["auc"], metrics["precision"], metrics["recall"],
+    )
+
+    return dg.Output(
+        value=result,
+        metadata={
+            "model_path": dg.MetadataValue.path(result["model_path"]),
+            "train_size": dg.MetadataValue.int(result["train_size"]),
+            "test_size": dg.MetadataValue.int(result["test_size"]),
+            "precision": dg.MetadataValue.float(round(metrics["precision"], 4)),
+            "recall": dg.MetadataValue.float(round(metrics["recall"], 4)),
+            "f1": dg.MetadataValue.float(round(metrics["f1"], 4)),
+            "auc": dg.MetadataValue.float(round(metrics["auc"], 4)),
         },
     )

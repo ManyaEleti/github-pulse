@@ -34,10 +34,17 @@ from github_pulse.dagster.assets import (
     parsed_events,
     quality_report,
     raw_gh_archive_hour,
+    trained_breakout_model,
 )
 from github_pulse.dagster.schedules import hourly_ingestion_schedule
 
 defs = dg.Definitions(
-    assets=[raw_gh_archive_hour, parsed_events, parquet_hour, quality_report],
+    assets=[
+        raw_gh_archive_hour,
+        parsed_events,
+        parquet_hour,
+        quality_report,
+        trained_breakout_model,
+    ],
     schedules=[hourly_ingestion_schedule],
 )

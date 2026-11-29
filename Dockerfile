@@ -66,8 +66,8 @@ COPY transform/ transform/
 # Copy Makefile for convenience commands
 COPY Makefile .
 
-# Create data directories
-RUN mkdir -p data/raw data/parquet data/tmp
+# Create data and model directories
+RUN mkdir -p data/raw data/parquet data/tmp models mlruns
 
 # Default command: show help
 CMD ["python", "-m", "github_pulse.cli", "--help"]
